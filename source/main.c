@@ -36,19 +36,24 @@ static void setCpuClockFast(void)
     }
 }
 
-// Render the 256x192 YUV preview into the area below the top bar,
-// vertically resampled to fit, with the current filter applied.
-static void drawPreview(const u16 *yuv)
+// Process the 256x192 RGB565 preview frame with the current filter, show it
+// full-size on the top screen and resampled into the content area of the
+// bottom (touch UI) screen.
+static void drawPreview(const u16 *frame)
 {
+    static u16 scratch[PREV_W * PREV_H];
+    previewProcess(frame, scratch, PREV_W, PREV_H, g_filter, g_anim);
+
+    u16 *fbTop = uiTopFramebuffer();
+    for (int y = 0; y < PREV_H; y++) {
+        const u16 *srow = scratch + y * PREV_W;
+        u16 *drow = fbTop + y * SCREEN_W;
+        for (int x = 0; x < PREV_W; x++) drow[x] = srow[x];
+    }
+
     u16 *fb = uiFramebuffer();
     int dstY = TOPBAR_H;
     int dstH = SCREEN_H - TOPBAR_H;
-
-    // convert with filter into a temp RGB565 line approach: we convert the
-    // whole frame once into a scratch buffer, then blit-resample vertically.
-    static u16 scratch[PREV_W * PREV_H];
-    yuv422ToRgb565(yuv, scratch, PREV_W, PREV_H, g_filter, g_anim);
-
     for (int y = 0; y < dstH; y++) {
         int sy = (y * PREV_H) / dstH;
         const u16 *srow = scratch + sy * PREV_W;
@@ -215,6 +220,7 @@ int main(void)
 
     if (!isDSiMode()) {
         uiFillRect(0, 0, SCREEN_W, SCREEN_H, COL_BG);
+        uiFillTop(0, 0, SCREEN_W, SCREEN_H, COL_BG);
         uiTextCentered(SCREEN_W / 2, 80, "Nur Nintendo DSi!", COL_DANGER, 1);
         uiTextCentered(SCREEN_W / 2, 96, "DSi-Modus erforderlich", COL_MUTED, 1);
         while (true) { swiWaitForVBlank(); }
@@ -223,6 +229,7 @@ int main(void)
     bool sd = storageInit();
     if (!camInit()) {
         uiFillRect(0, 0, SCREEN_W, SCREEN_H, COL_BG);
+        uiFillTop(0, 0, SCREEN_W, SCREEN_H, COL_BG);
         uiTextCentered(SCREEN_W / 2, 80, "Kamera nicht verfuegbar!", COL_DANGER, 1);
         uiTextCentered(SCREEN_W / 2, 96, "DSi-Modus erforderlich", COL_MUTED, 1);
         while (true) { swiWaitForVBlank(); }

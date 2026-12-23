@@ -1,10 +1,9 @@
 // DSi Open Camera - blitting helpers (integer only)
 #include "blit.h"
-#include "ui.h"
 
-void blitRgb888Scaled(const u8 *src, int sw, int sh, int dx, int dy, int dw, int dh)
+void blitRgb888Scaled(u16 *fb, const u8 *src, int sw, int sh,
+                       int dx, int dy, int dw, int dh)
 {
-    u16 *fb = uiFramebuffer();
     for (int y = 0; y < dh; y++) {
         int sy = (y * sh) / dh;
         if (sy >= sh) sy = sh - 1;
@@ -18,14 +17,14 @@ void blitRgb888Scaled(const u8 *src, int sw, int sh, int dx, int dy, int dw, int
             const u8 *p = srow + sx * 3;
             int dxPix = dx + x;
             if (dxPix < 0 || dxPix >= SCREEN_W) continue;
-            drow[dxPix] = rgb565(p[0], p[1], p[2]);
+            drow[dxPix] = dsColor(p[0], p[1], p[2]);
         }
     }
 }
 
-void blitRgb565Scaled(const u16 *src, int sw, int sh, int dx, int dy, int dw, int dh)
+void blitRgb565Scaled(u16 *fb, const u16 *src, int sw, int sh,
+                      int dx, int dy, int dw, int dh)
 {
-    u16 *fb = uiFramebuffer();
     for (int y = 0; y < dh; y++) {
         int sy = (y * sh) / dh;
         if (sy >= sh) sy = sh - 1;

@@ -3,21 +3,52 @@
 #include "font8x8.h"
 
 static int g_bgMain = 0;
+static int g_bgSub = 0;
 static u16 *g_fb = NULL;
+static u16 *g_fbPreview = NULL;
 static int g_frame = 0;
 static char g_toast[64] = {0};
 static int g_toastUntil = 0;
 
 void uiInit(void)
 {
+    // Top screen (main engine): full-size live preview / large photo view
     vramSetBankA(VRAM_A_MAIN_BG);
     videoSetMode(MODE_5_2D);
-    g_bgMain = bgInit(3, BgType_Bmp16, BgSize_B16_256x256, true, false);
-    g_fb = (u16 *)bgGetGfxPtr(g_bgMain);
+    g_bgMain = bgInit(3, BgType_Bmp16, BgSize_B16_256x256, 1, 0);
+    g_fbPreview = (u16 *)bgGetGfxPtr(g_bgMain);
+
+    // Bottom screen (sub engine): touch UI
+    vramSetBankC(VRAM_C_SUB_BG_0x06200000);
+    videoSetModeSub(MODE_5_2D);
+    g_bgSub = bgInitSub(3, BgType_Bmp16, BgSize_B16_256x256, 1, 0);
+    g_fb = (u16 *)bgGetGfxPtr(g_bgSub);
+
     uiFillRect(0, 0, SCREEN_W, SCREEN_H, COL_BG);
+    uiFillTop(0, 0, SCREEN_W, SCREEN_H, COL_BG);
+}
+
+static void fillRectOn(u16 *fb, int x, int y, int w, int h, u16 col)
+{
+    if (x < 0) { w += x; x = 0; }
+    if (y < 0) { h += y; y = 0; }
+    if (x + w > SCREEN_W) w = SCREEN_W - x;
+    if (y + h > SCREEN_H) h = SCREEN_H - y;
+    if (w <= 0 || h <= 0) return;
+    u16 *dst = fb + y * SCREEN_W + x;
+    for (int j = 0; j < h; j++) {
+        for (int i = 0; i < w; i++) dst[i] = col;
+        dst += SCREEN_W;
+    }
+}
+
+void uiFillTop(int x, int y, int w, int h, u16 col)
+{
+    fillRectOn(g_fbPreview, x, y, w, h, col);
 }
 
 u16 *uiFramebuffer(void) { return g_fb; }
+u16 *uiTopFramebuffer(void) { return g_fbPreview; }
 void uiBeginFrame(void) { g_frame++; }
 
 void uiEndFrame(void)
@@ -29,16 +60,7 @@ void uiEndFrame(void)
 
 void uiFillRect(int x, int y, int w, int h, u16 col)
 {
-    if (x < 0) { w += x; x = 0; }
-    if (y < 0) { h += y; y = 0; }
-    if (x + w > SCREEN_W) w = SCREEN_W - x;
-    if (y + h > SCREEN_H) h = SCREEN_H - y;
-    if (w <= 0 || h <= 0) return;
-    u16 *dst = g_fb + y * SCREEN_W + x;
-    for (int j = 0; j < h; j++) {
-        for (int i = 0; i < w; i++) dst[i] = col;
-        dst += SCREEN_W;
-    }
+    fillRectOn(g_fb, x, y, w, h, col);
 }
 
 void uiDrawRect(int x, int y, int w, int h, u16 col)
@@ -96,7 +118,7 @@ void uiText(int x, int y, const char *s, u16 col, int scale)
         for (int gy = 0; gy < 8; gy++) {
             uint8_t row = glyph[gy];
             for (int gx = 0; gx < 8; gx++) {
-                if (row & (0x80 >> gx)) {
+                if (row & (1 << gx)) {
                     uiFillRect(x + gx * scale, y + gy * scale, scale, scale, col);
                 }
             }

@@ -71,7 +71,7 @@ static void loadPageThumbs(void)
                 for (int x = 0; x < THUMB_DW; x++) {
                     int sx = (x * w) / THUMB_DW;
                     const u8 *p = rgb + (sy * w + sx) * 3;
-                    g_thumbs[i][y * THUMB_DW + x] = rgb565(p[0], p[1], p[2]);
+                    g_thumbs[i][y * THUMB_DW + x] = dsColor(p[0], p[1], p[2]);
                 }
             }
             g_thumbLoaded[i] = true;
@@ -138,12 +138,17 @@ void albumDraw(void)
     uiFillRect(0, TOPBAR_H, SCREEN_W, SCREEN_H - TOPBAR_H, COL_BG);
 
     if (g_count == 0) {
+        uiFillTop(0, 0, SCREEN_W, SCREEN_H, COL_BG);
         uiTextCentered(SCREEN_W / 2, 90, "Keine Fotos vorhanden", COL_MUTED, 1);
         uiTextCentered(SCREEN_W / 2, 104, "Im FOTO-Modus aufnehmen", COL_MUTED, 1);
         return;
     }
 
     if (g_state == A_GRID) {
+        // top screen: hint
+        uiFillTop(0, 0, SCREEN_W, SCREEN_H, COL_BG);
+        uiTextCentered(SCREEN_W / 2, 92, "Foto antippen,", COL_MUTED, 1);
+        uiTextCentered(SCREEN_W / 2, 104, "um es oben anzuzeigen", COL_MUTED, 1);
         // grid area
         int areaY = TOPBAR_H + 6;
         int areaH = SCREEN_H - TOPBAR_H - 26;
@@ -157,7 +162,7 @@ void albumDraw(void)
             int tx = cx + (cw - THUMB_DW) / 2;
             int ty = cy + (ch - THUMB_DH) / 2 - 4;
             if (g_thumbLoaded[i])
-                blitRgb565Scaled(g_thumbs[i], THUMB_DW, THUMB_DH, tx, ty, THUMB_DW, THUMB_DH);
+                blitRgb565Scaled(uiFramebuffer(), g_thumbs[i], THUMB_DW, THUMB_DH, tx, ty, THUMB_DW, THUMB_DH);
             else
                 uiRoundRect(tx, ty, THUMB_DW, THUMB_DH, 4, COL_PANEL_HI, true);
             uiDrawRect(tx, ty, THUMB_DW, THUMB_DH, COL_PANEL_HI);
@@ -174,13 +179,15 @@ void albumDraw(void)
         if ((g_page + 1) * PER_PAGE < g_count) uiText(SCREEN_W - 14, py + 6, ">", COL_ACCENT, 1);
     } else if (g_state == A_VIEW) {
         if (g_fullLoaded && g_full) {
-            // fit 4:3 image into the area between top bar and bottom hint
-            int availW = SCREEN_W, availH = SCREEN_H - TOPBAR_H - 24;
-            int dw = availW, dh = dw * 3 / 4;
-            if (dh > availH) { dh = availH; dw = dh * 4 / 3; }
-            int dx = (SCREEN_W - dw) / 2, dy = TOPBAR_H + (availH - dh) / 2;
-            blitRgb888Scaled(g_full, g_fullW, g_fullH, dx, dy, dw, dh);
-            uiDrawRect(dx, dy, dw, dh, COL_PANEL_HI);
+            // big photo on the top screen, fit 4:3 into 256x192
+            int dw = SCREEN_W, dh = dw * 3 / 4;
+            if (dh > SCREEN_H) { dh = SCREEN_H; dw = dh * 4 / 3; }
+            int dx = (SCREEN_W - dw) / 2, dy = (SCREEN_H - dh) / 2;
+            uiFillTop(0, 0, SCREEN_W, SCREEN_H, COL_BG);
+            blitRgb888Scaled(uiTopFramebuffer(), g_full, g_fullW, g_fullH, dx, dy, dw, dh);
+            // small preview on the UI screen as well
+            blitRgb888Scaled(uiFramebuffer(), g_full, g_fullW, g_fullH,
+                             8, TOPBAR_H + 4, 96, 72);
         } else {
             uiTextCentered(SCREEN_W / 2, 90, "Laden...", COL_MUTED, 1);
         }

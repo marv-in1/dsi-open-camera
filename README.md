@@ -32,11 +32,13 @@ auf proprietärer Hardware".
 ## Design
 
 Kein Nachbau des Original-Interfaces, sondern ein zeitgemäßes, eigenständiges
-UI: dunkler Hintergrund (`#161B22`-Ton), Akzentblau, abgerundete Buttons,
-klare 8×8-Typografie, obere Tab-Leiste (FOTO / VIDEO / ALBUM), untere
-Bedienleiste mit Shutter-Button (weißer Ring, beim Filmen rotes Quadrat),
-REC-Anzeige mit Timer. Alle Grafiken werden zur Laufzeit von eigenem Code
-gezeichnet.
+UI: dunkler Hintergrund, Akzentblau, abgerundete Buttons, klare 8×8-Typografie.
+**Dual-Screen-Layout:** Der obere Screen zeigt das Kamerabild in voller
+Größe (bzw. im Album das angewählte Foto groß), der untere Touchscreen trägt
+die komplette Bedienung — Tab-Leiste (FOTO / VIDEO / ALBUM), Live-Vorschau,
+Shutter-Button (weißer Ring, beim Filmen rotes Quadrat), Kamera-Wechsel,
+Filter-Auswahl, REC-Anzeige mit Timer und Toast-Meldungen. Alle Grafiken
+werden zur Laufzeit von eigenem Code gezeichnet.
 
 ## Video-Codec: warum MJPEG?
 

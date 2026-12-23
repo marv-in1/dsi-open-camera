@@ -1,4 +1,4 @@
-// DSi Open Camera - YUV422 conversion, integer-only (ARM9 has no FPU)
+// DSi Open Camera - camera frame processing (integer only, ARM9 has no FPU)
 #include "yuv.h"
 
 // small fixed-point sine table for the wave filter (built once)
@@ -15,17 +15,7 @@ static void initSin(void)
     g_sinReady = true;
 }
 
-static inline u16 yuvPixelToRgb565(int Y, int Cb, int Cr)
-{
-    // Cb/Cr are centered (already -128)
-    int r = Y + Cr + (Cr >> 2) + (Cr >> 3) + (Cr >> 5);
-    int g = Y - ((Cb >> 2) + (Cb >> 4) + (Cb >> 5)) - ((Cr >> 1) + (Cr >> 3) + (Cr >> 4) + (Cr >> 5));
-    int b = Y + Cb + (Cb >> 1) + (Cb >> 2) + (Cb >> 6);
-    r = clampi(r, 0, 255); g = clampi(g, 0, 255); b = clampi(b, 0, 255);
-    return rgb565(r, g, b);
-}
-
-void yuv422ToRgb565(const u16 *yuv, u16 *dst, int w, int h,
+void previewProcess(const u16 *src, u16 *dst, int w, int h,
                     FilterType filter, int animFrame)
 {
     initSin();
@@ -35,30 +25,17 @@ void yuv422ToRgb565(const u16 *yuv, u16 *dst, int w, int h,
 
     for (int y = 0; y < h; y++) {
         int xoff = 0;
-        if (wave) {
+        if (wave)
             xoff = (g_sinTab[(y * 3 + animFrame * 6) & 0xFF] * 7) / 100;
-        }
+        const u16 *srow = src + y * w;
         u16 *drow = dst + y * w;
-        const u16 *srow = yuv + y * w;
-        for (int x = 0; x < w; x += 2) {
+        for (int x = 0; x < w; x++) {
             int sx = x + xoff;
             if (mirror) sx = w - 1 - x;
-            if (wave || mirror) sx = clampi(sx, 0, w - 2);
-
-            const u8 *val = (const u8 *)(srow + sx);
-            int Y1 = val[0];
-            int Cb = val[1] - 0x80;
-            int Y2 = val[2];
-            int Cr = val[3] - 0x80;
-
-            u16 p1 = yuvPixelToRgb565(Y1, Cb, Cr);
-            u16 p2 = yuvPixelToRgb565(Y2, Cb, Cr);
-            if (colorFx) {
-                p1 = filterPixel(p1, filter);
-                p2 = filterPixel(p2, filter);
-            }
-            drow[x] = p1;
-            drow[x + 1] = p2;
+            if (wave || mirror) sx = clampi(sx, 0, w - 1);
+            u16 px = srow[sx];
+            if (colorFx) px = filterPixel(px, filter);
+            drow[x] = px | 0x8000; // alpha bit: mandatory for display
         }
     }
 }
