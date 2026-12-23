@@ -19,3 +19,4 @@ INCLUDEDIRS	:= source
 
 # fat (SD-Karte) sitzt in libnds9, keine Extra-Lib noetig
 include $(BLOCKSDS)/sys/default_makefiles/rom_arm9/Makefile
+

@@ -15,8 +15,9 @@
 static u16 g_prevA[PREV_W * PREV_H];
 static u16 g_prevB[PREV_W * PREV_H];
 static u16 g_photoYuv[PHOTO_W * PHOTO_H];
-static u8  g_photoRgb[PHOTO_W * PHOTO_H * 3];
-static u8  g_jpgBuf[512 * 1024];
+// big transient buffers live on the heap so static .bss stays < 2 MB
+static u8 *g_photoRgb = NULL;   // PHOTO_W*PHOTO_H*3
+static u8 *g_jpgBuf = NULL;     // 256 KiB
 static u8  g_thumbRgb[THUMB_W * THUMB_H * 3];
 
 static AppMode g_mode = MODE_CAMERA;
@@ -62,6 +63,12 @@ static void savePhoto(void)
         uiToast("SD-Karte nicht bereit!");
         return;
     }
+    if (!g_photoRgb) g_photoRgb = (u8 *)malloc(PHOTO_W * PHOTO_H * 3);
+    if (!g_jpgBuf) g_jpgBuf = (u8 *)malloc(256 * 1024);
+    if (!g_photoRgb || !g_jpgBuf) {
+        uiToast("Speicherfehler!");
+        return;
+    }
     uiFlash();
     camCapture(g_photoYuv);
     yuv422ToRgb888(g_photoYuv, g_photoRgb, PHOTO_W, PHOTO_H);
@@ -70,7 +77,7 @@ static void savePhoto(void)
     char path[128];
     storagePhotoPath(path, sizeof(path), num);
 
-    int n = jpegEncodeRgb(g_photoRgb, PHOTO_W, PHOTO_H, 85, g_jpgBuf, sizeof(g_jpgBuf));
+    int n = jpegEncodeRgb(g_photoRgb, PHOTO_W, PHOTO_H, 85, g_jpgBuf, 256 * 1024);
     if (n <= 0) {
         uiToast("JPEG-Fehler!");
         return;
@@ -97,7 +104,7 @@ static void savePhoto(void)
     snprintf(tname, sizeof(tname), "IMG_%04d.JPG", num);
     char tpath[128];
     storageThumbPath(tpath, sizeof(tpath), tname);
-    int tn = jpegEncodeRgb(g_thumbRgb, THUMB_W, THUMB_H, 60, g_jpgBuf, sizeof(g_jpgBuf));
+    int tn = jpegEncodeRgb(g_thumbRgb, THUMB_W, THUMB_H, 60, g_jpgBuf, 256 * 1024);
     if (tn > 0) {
         FILE *tf = fopen(tpath, "wb");
         if (tf) { fwrite(g_jpgBuf, 1, tn, tf); fclose(tf); }
